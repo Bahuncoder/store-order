@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Store order</title>
+<meta name="claude:search" content="A phone app for ordering convenience store stock. Scan a barcode or search products, set quantities by each, box or case, then copy or send the finished order list to a supplier. Red header, shelf-label product rows and a large scan button. Also: inventory ordering app, barcode reorder list.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#c81e2b">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Store order">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#181313);--ink:light-dark(#1c1414,#f6eeee);--dim:light-dark(#6a5c5c,#b9a9a9);--line:light-dark(#e6dcdc,#3a2f2f);--soft:light-dark(#f7f1f1,#251d1d);--red:light-dark(#c81e2b,#a81a25);--redink:light-dark(#b01622,#ff8d93);--tag:#ffe14a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;overflow-x:clip;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:var(--soft);padding:0 14px;cursor:pointer;font-weight:600;touch-action:manipulation}
+:focus-visible{outline:3px solid #2d7ff9;outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+h1,h2,h3,p{margin:0}h2{font-size:24px;line-height:1.15}
+.main{background:var(--red);color:#fff}.dim{color:var(--dim);font-size:15px}
+header{position:sticky;top:0;z-index:2;background:var(--red);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px}
+header>div,main{max-width:760px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:32px;line-height:1.05;font-weight:700}
+#find{margin-top:10px}#q{border:0;background:#fff;color:#1c1414;font-size:18px}#q::placeholder{color:#6a5c5c}
+main{padding:0 16px}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none}
+#chips button{flex:none}#chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.info{flex:1;text-align:left;background:none;padding:0;border-radius:4px;font-weight:500}
+.info b{display:block;font-size:18px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.out{color:var(--redink);font-weight:600}
+.step{display:flex;flex:none;align-items:center;border-radius:8px;background:var(--tag);color:#1c1414}
+.step button{width:44px;padding:0;background:none;color:inherit;font-size:24px}
+.step input{width:46px;padding:0;border:0;background:none;text-align:center;font-weight:700;font-size:19px;color:inherit;appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+.add{flex:none;width:52px;font-size:26px;padding:0}
+.line{flex-wrap:wrap}.line .info{flex:1 1 100%}.line select{width:auto;flex:1}
+h3{font-size:19px;margin-top:24px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.total{display:flex;justify-content:space-between;align-items:baseline;font-size:30px;font-weight:700;margin-top:24px}
+.stack{display:grid;gap:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{min-height:54px;font-size:19px;width:100%}
+.empty{padding:56px 0;display:grid;gap:14px;justify-items:center;text-align:center}
+nav{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+nav div{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr;gap:8px;max-width:760px;margin:auto}
+nav button{min-height:60px;padding:0 4px;background:none;color:var(--dim)}nav [aria-current=page]{color:var(--ink);background:var(--soft)}
+nav #scan{background:var(--red);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;gap:8px}
+#badge{background:var(--tag);color:#1c1414;border-radius:6px;padding:1px 7px;margin-left:4px}#badge:empty{display:none}
+dialog{width:min(560px,100%);max-width:none;max-height:92dvh;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto}
+dialog:focus{outline:0}dialog::backdrop{background:#000a}
+label{display:grid;gap:4px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sheetstep{justify-content:space-between;width:100%}.sheetstep button{width:72px;min-height:60px;font-size:32px}.sheetstep input{flex:1;font-size:32px}
+#cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}#cam video{width:100%;height:100%;object-fit:cover}
+#cam::after{content:"";position:absolute;inset:50% 8% auto;height:3px;background:#ff3b48}
+#toast{position:fixed;inset:auto 16px calc(96px + env(safe-area-inset-bottom,0px));z-index:4;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 6px 6px 16px;display:flex;align-items:center;justify-content:space-between;min-height:52px}
+#toast button{background:none;text-decoration:underline}#toast[hidden],[hidden]{display:none!important}
+</style></head><body>
+<header><div><div class="top"><h1 id="title">Store order</h1><span id="sync" role="status"></span></div>
+<form id="find"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search name or type a barcode" aria-label="Search name or barcode"></form></div></header>
+<main id="view"></main>
+<nav aria-label="Main"><div><button data-tab="products">Products</button><button data-tab="order">Order<span id="badge"></span></button>
+<button id="scan"><svg width="26" height="22" viewBox="0 0 26 22" fill="currentColor" aria-hidden="true"><path d="M0 0h3v22H0zM6 0h2v22H6zM11 0h5v22h-5zM19 0h2v22h-2zM24 0h2v22h-2z"/></svg><span>Loading</span></button><button data-tab="past">Past</button></div></nav>
+<input id="photo" type="file" accept="image/*" capture="environment" hidden>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script src="products.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),framed=window.top!==window;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const norm=s=>String(s).replace(/\D/g,'').replace(/^0+/,'');
+const UNITS=['Each','Box','Case'];
+
+/* ---- storage: one entry per key, kept on the phone and mirrored to the private per-person db when there is one ---- */
+const LS='storeorder:',mem={},dirty=new Set();let remote=null,busy=false;
+try{for(const k of Object.keys(localStorage))if(k.startsWith(LS))try{mem[k.slice(LS.length)]=JSON.parse(localStorage[k])}catch{}}catch{}
+const keep=k=>{try{localStorage.setItem(LS+k,JSON.stringify(mem[k]));return true}catch{return false}};
+const get=k=>mem[k]?.v??null;
+const put=(k,v)=>{mem[k]={v:v===null?null:JSON.parse(JSON.stringify(v)),t:Math.max(Date.now(),(mem[k]?.t||0)+1)};const ok=keep(k);dirty.add(k);if(!ok&&!remote)$('#sync').textContent='Not saving';flush()};
+const keys=p=>Object.keys(mem).filter(k=>k.startsWith(p)&&mem[k].v!==null);
+async function flush(){
+  if(!remote||busy)return;busy=true;
+  try{while(dirty.size){const k=[...dirty][0],e=mem[k];await remote.db.doc(remote.path+'/'+k).set(e);if(mem[k]===e)dirty.delete(k)}$('#sync').textContent='Saved'}
+  catch{$('#sync').textContent='Saved on this phone only'}
+  busy=false;
+}
+addEventListener('online',flush);
+async function connect(){
+  if(!window.claude?.use)return;
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
+  const id=await user.id();if(!id)return;const path='data/users/'+id;
+  db.collection(path).onSnapshot(s=>{
+    const seen={};let ch=false;
+    for(const d of s.docs){const e=d.data();seen[d.id]=e.t;if(!mem[d.id]||e.t>mem[d.id].t){mem[d.id]={v:e.v,t:e.t};dirty.delete(d.id);keep(d.id);ch=true}}
+    if(!s.metadata?.fromCache){for(const k in mem)if(!(seen[k]>=mem[k].t))dirty.add(k);remote={db,path};flush()}
+    if(ch){build();if(!$('#view').contains(document.activeElement)||document.activeElement.tagName==='BUTTON')render();else badge()}
+  },()=>{$('#sync').textContent='Saved on this phone only'});
+}
+
+/* ---- data ---- */
+let items=new Map();
+function build(){
+  items=new Map(PRODUCTS.map(([upc,name,dept,stock,price])=>[norm(upc),{upc,name,dept,stock,price}]));
+  for(const k of keys('p-'))items.set(k.slice(2),get(k));
+}
+const cart=()=>get('cart')||{lines:{},note:''};
+const lineOf=k=>cart().lines[k];
+function setLine(k,q,u){const c=JSON.parse(JSON.stringify(cart()));q=Math.max(0,Math.min(9999,Math.round(q)||0));if(q)c.lines[k]={q,u:u||c.lines[k]?.u||'Each',n:items.get(k)?.name||c.lines[k]?.n||k};else delete c.lines[k];put('cart',c)}
+const item=(k,l)=>items.get(k)||{upc:k,name:l?.n||k,dept:'General',stock:null,price:null};
+// 8-digit UPC-E barcodes are a short form of a 12-digit UPC
+function upce(s){if(!/^[01]\d{7}$/.test(s))return'';const[n,a,b,c,d,e,f,x]=s;return n+(f<'3'?a+b+f+'0000'+c+d+e:f==='3'?a+b+c+'00000'+d+e:f==='4'?a+b+c+d+'00000'+e:a+b+c+d+e+'0000'+f)+x}
+function lookup(code){for(const c of[code,upce(code)])if(c&&items.has(norm(c)))return norm(c);return null}
+
+/* ---- views ---- */
+let tab='products',dept='All',query='',openPast=null;
+const step=(k,q,c='')=>`<div class="step ${c}"><button data-dec="${k}" aria-label="One less">−</button><input id="q-${c?'s':'r'}-${k}" data-qty="${k}" type="number" inputmode="numeric" min="0" value="${q}" aria-label="Quantity"><button data-inc="${k}" aria-label="One more">+</button></div>`;
+const meta=p=>esc(p.dept)+(p.price!=null?' · '+money(p.price):'')+(p.stock===0?' · <span class="out">Out</span>':p.stock!=null?` · ${esc(p.stock)} in stock`:'');
+function products(){
+  const all=[...items],w=query.toLowerCase().split(/\s+/).filter(Boolean),n=/^\d{4,}$/.test(query.trim())?norm(query):'';
+  const depts=['All','Out of stock',...[...new Set(all.map(([,p])=>p.dept))].sort()];
+  const hit=all.filter(([k,p])=>(dept==='All'||(dept==='Out of stock'?p.stock===0:p.dept===dept))&&(w.every(x=>(p.name+' '+p.dept).toLowerCase().includes(x))||n&&k.includes(n)));
+  const x=$('#chips')?.scrollLeft||0;
+  $('#view').innerHTML=`<div id="chips">${depts.map(d=>`<button data-dept="${esc(d)}" aria-pressed="${d===dept}">${esc(d)}</button>`).join('')}</div>
+  <p class="dim">${hit.length} product${hit.length===1?'':'s'}</p>`+hit.map(([k,p])=>{const l=lineOf(k);return`<div class="row"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${meta(p)}</span></button>${l?step(k,l.q):`<button class="add" data-inc="${k}" aria-label="Add ${esc(p.name)}">+</button>`}</div>`}).join('')+
+  `<div class="empty">${hit.length?'':'<h2>No match</h2><p class="dim">Try fewer words, or add it as a new product.</p>'}<button data-new="${esc(n?query.trim():'')}">Add a new product</button></div>`;
+  $('#chips').scrollLeft=x;
+}
+const group=lines=>{const g={};for(const k in lines){const p=item(k,lines[k]);(g[p.dept]??=[]).push([k,lines[k],p])}return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0]))};
+function sum(lines){let t=0,skip=0;for(const k in lines){const p=item(k,lines[k]);if(lines[k].u==='Each'&&p.price!=null)t+=p.price*lines[k].q;else skip++}return{t,skip,n:Object.keys(lines).length}}
+function order(){
+  const c=cart(),s=sum(c.lines);
+  if(!s.n){$('#view').innerHTML='<div class="empty"><h2>Nothing on this order yet</h2><p class="dim">Scan a barcode, or tap + next to a product.</p><button data-tab="products">Browse products</button></div>';return}
+  $('#view').innerHTML=group(c.lines).map(([d,ls])=>`<h3>${esc(d)}</h3>`+ls.map(([k,l,p])=>`<div class="row line"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${esc(p.upc)}</span></button>${step(k,l.q)}<select id="u-${k}" data-unit="${k}" aria-label="Unit">${UNITS.map(u=>`<option${u===l.u?' selected':''}>${u}</option>`).join('')}</select><button data-del="${k}">Remove</button></div>`).join('')).join('')+
+  `<div class="total"><span>Estimate</span><span>${money(s.t)}</span></div><p class="dim">At your listed prices, not supplier cost.${s.skip?` Leaves out ${s.skip} line${s.skip>1?'s':''} ordered by box or case, or with no price.`:''}</p>
+  <div class="stack" style="margin-top:18px"><label>Note for supplier<textarea id="note" rows="2">${esc(c.note)}</textarea></label><button class="main big" data-send>Review and send</button><button data-clear>Clear order</button></div>`;
+}
+const when=t=>new Date(t).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+function past(){
+  const os=keys('o-').map(k=>[k,get(k)]).sort((a,b)=>b[1].at-a[1].at);
+  $('#view').innerHTML=os.length?os.map(([k,o])=>{const s=sum(o.lines),open=openPast===k;return`<div class="row"><button class="info" data-past="${k}" aria-expanded="${open}"><b>${when(o.at)}</b><span class="dim">${s.n} product${s.n>1?'s':''}</span></button><button data-again="${k}">Order again</button></div>${open?`<pre style="white-space:pre-wrap;font:inherit">${esc(text(o))}</pre><div class="two"><button data-copy="${k}">Copy</button><button data-forget="${k}">Delete</button></div>`:''}`}).join(''):'<div class="empty"><h2>No past orders</h2><p class="dim">Orders you mark as sent are kept here, ready to repeat.</p></div>';
+}
+function badge(){$('#badge').textContent=Object.keys(cart().lines).length||''}
+function render(){({products,order,past})[tab]();badge();$('#find').hidden=tab!=='products';$('#title').textContent={products:'Store order',order:'This order',past:'Past orders'}[tab];document.querySelectorAll('nav [data-tab]').forEach(b=>b.toggleAttribute('aria-current',false)||b.dataset.tab===tab&&b.setAttribute('aria-current','page'))}
+const go=t=>{tab=t;render();scrollTo(0,0)};
+
+/* ---- order text and CSV ---- */
+const text=o=>`Order ${when(o.at||Date.now())}\n`+group(o.lines).map(([d,ls])=>`\n${d}\n`+ls.map(([,l,p])=>`${l.q} ${l.u.toLowerCase()} - ${p.name} (${p.upc})`).join('\n')).join('\n')+(o.note?`\n\nNote: ${o.note}`:'');
+const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+const csv=o=>'UPC,Product,Department,Quantity,Unit\r\n'+group(o.lines).flatMap(([d,ls])=>ls.map(([,l,p])=>[p.upc,p.name,d,l.q,l.u].map(cell).join(','))).join('\r\n');
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Order copied')}catch{const a=$('#ordertext');a?.select();toast(a?'Press and hold the text to copy it':'Could not copy')}}
+
+/* ---- sheets ---- */
+const sheet=$('#sheet');let stream=null,token=0;
+const show=h=>{stop();sheet.innerHTML=h;if(!sheet.open)sheet.showModal();sheet.scrollTop=0};
+const close=()=>{sheet.close()};
+function stop(){token++;stream?.getTracks().forEach(t=>t.stop());stream=null}
+sheet.addEventListener('close',()=>{stop();render()});sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
+let draft={k:'',u:'Each'};
+function product(k,scanned){
+  const p=item(k,lineOf(k)),l=lineOf(k);draft={k,u:l?.u||'Each'};
+  show(`<div class="stack"><div><h2>${esc(p.name)}</h2><p class="dim">${meta(p)}<br>${esc(p.upc)}</p>${l?`<p><b>Already on this order: ${l.q} ${esc(l.u.toLowerCase())}</b></p>`:''}</div>
+  ${step(k,l?l.q:1,'sheetstep')}<div class="seg">${UNITS.map(u=>`<button data-seg="${u}" aria-pressed="${u===draft.u}">${u}</button>`).join('')}</div>
+  <button class="main big" data-save="${scanned?'scan':''}">${l?'Update order':'Add to order'}${scanned?' and scan next':''}</button>
+  <div class="two">${scanned?'<button data-save="">Save and close</button>':'<button data-close>Cancel</button>'}<button data-edit="${k}">Edit product</button></div></div>`);
+}
+function edit(k,code=''){
+  const p=k?item(k):{upc:code,name:'',dept:'General',stock:null,price:null};
+  show(`<form id="pf" class="stack" data-k="${k||''}"><h2>${k?'Edit product':'New product'}</h2>
+  <label>Barcode<input id="f-upc" inputmode="numeric" required pattern="[0-9]{4,14}" title="4 to 14 digits" value="${esc(p.upc)}"${k?' readonly':''}></label>
+  <label>Name<input id="f-name" required maxlength="120" value="${esc(p.name)}"></label>
+  <label>Department<select id="f-dept">${[...new Set([...[...items.values()].map(x=>x.dept),p.dept])].sort().map(d=>`<option${d===p.dept?' selected':''}>${esc(d)}</option>`).join('')}</select></label>
+  <div class="two"><label>Price<input id="f-price" type="number" inputmode="decimal" min="0" step="0.01" value="${p.price??''}"></label><label>In stock<input id="f-stock" type="number" inputmode="numeric" min="0" step="1" value="${p.stock??''}"></label></div>
+  <button class="main big">Save product</button><button type="button" data-close>Cancel</button></form>`);
+}
+function send(){
+  const o={...cart(),at:Date.now()};
+  show(`<div class="stack"><h2>Review and send</h2><textarea id="ordertext" rows="10" readonly aria-label="Order text">${esc(text(o))}</textarea>
+  ${!framed&&navigator.share?'<button class="main big" data-share>Send by text, email or app</button><button data-copycart>Copy order</button>':'<button class="main big" data-copycart>Copy order</button><p class="dim">Paste it into a text or email to your supplier.</p>'}
+  <button data-csv hidden>Save spreadsheet (CSV)</button><button data-done>Mark as sent and start a new order</button><button data-close>Keep editing</button></div>`);
+  if(!framed)$('[data-csv]').hidden=false;else window.claude?.use?.('downloads').then(d=>{const b=$('[data-csv]');if(d&&b)b.hidden=false});
+}
+async function saveCsv(){
+  const n=new Date(),filename=`order-${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}.csv`,data=csv(cart());
+  if(framed){try{await(await claude.use('downloads')).save({filename,data})}catch{toast('File was not saved')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+
+/* ---- scanning ---- */
+let zx;
+const script=s=>new Promise((y,n)=>{const e=document.createElement('script');e.src=s;e.onload=y;e.onerror=()=>{e.remove();n(Error('Could not load '+s))};document.head.append(e)});
+const reader=()=>zx??=(async()=>{await Promise.all([script('zxing.js'),script('zxing-wasm.js')]);const b=Uint8Array.from(atob(ZXING_WASM),c=>c.charCodeAt()).buffer;await ZXingWASM.prepareZXingModule({overrides:{wasmBinary:b},fireImmediately:true});return ZXingWASM})().catch(e=>{zx=null;throw e});
+async function read(src,w,h,max){
+  const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=w*s;c.height=h*s;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src,0,0,c.width,c.height);
+  const r=await(await reader()).readBarcodes(g.getImageData(0,0,c.width,c.height),{formats:['EAN13','EAN8','UPCA','UPCE'],tryHarder:true,maxNumberOfSymbols:1});$('#scan span').textContent='Scan';
+  return r.find(x=>x.isValid!==false&&/^\d{6,14}$/.test(x.text))?.text;
+}
+function found(code){code=upce(code)||code.replace(/^0(?=\d{12}$)/,'');navigator.vibrate?.(60);const k=lookup(code);if(k)return product(k,true);
+  show(`<div class="stack"><h2>Not in your list</h2><p>Barcode ${esc(code)} was read, but no product has it.</p><button class="main big" data-new="${esc(code)}">Add this product</button><button data-scan>Scan again</button><button data-close>Close</button></div>`)}
+async function scan(){
+  if(framed||!navigator.mediaDevices?.getUserMedia)return $('#photo').click();
+  show('<div class="stack"><h2>Point at the barcode</h2><div id="cam"><video playsinline muted></video></div><div class="two"><button data-photo>Take a photo</button><button data-close>Close</button></div></div>');
+  const me=token,v=$('#cam video');
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
+    if(me!==token)return s.getTracks().forEach(t=>t.stop());
+    stream=s;v.srcObject=s;await v.play();
+    let last='';
+    while(me===token){const code=v.videoWidth?await read(v,v.videoWidth,v.videoHeight,1280):'';if(me!==token)return;if(code&&code===last)return found(code);last=code||'';await new Promise(r=>setTimeout(r,90))}
+  }catch(e){if(me===token)problem(e.name==='NotAllowedError'?'Camera access is off for this page. Allow it in your browser settings, or take a photo instead.':'The camera could not start. Take a photo instead.')}
+}
+const problem=m=>show(`<div class="stack"><h2>No barcode read</h2><p>${esc(m)}</p><button class="main big" data-photo>Take a photo</button><button data-close>Type or search instead</button></div>`);
+$('#photo').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  show('<div class="stack"><h2>Reading barcode…</h2></div>');const me=token;let u;
+  try{
+    const i=new Image();u=URL.createObjectURL(f);i.src=u;await i.decode();
+    let code;for(const m of[1400,2600,800])if(code=await read(i,i.naturalWidth,i.naturalHeight,m))break;
+    if(me!==token)return;code?found(code):problem('Fill most of the photo with the barcode, hold steady, and avoid glare.');
+  }catch{if(me===token)problem('That photo could not be read. Check your connection and try again.')}
+  finally{URL.revokeObjectURL(u)}
+});
+
+/* ---- events ---- */
+let undo=null,tt;
+function toast(m,u){undo=u||null;const t=$('#toast');(sheet.open?sheet:document.body).append(t);t.firstElementChild.textContent=m;t.lastElementChild.hidden=!u;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
+sheet.addEventListener('close',()=>document.body.append($('#toast')));
+$('#toast button').onclick=()=>{undo?.();$('#toast').hidden=true;render()};
+const bump=(k,d)=>{const s=$('#q-s-'+k);if(sheet.open&&s){s.value=Math.max(0,(+s.value||0)+d);return}const was=cart();setLine(k,(lineOf(k)?.q||0)+d);render();if(!lineOf(k))toast('Removed',()=>put('cart',was))};
+const restore=()=>{const c=cart();return()=>put('cart',c)};
+const acts={
+  tab:v=>go(v),dept:v=>{dept=v;render()},open:v=>product(v),inc:v=>bump(v,1),dec:v=>bump(v,-1),
+  seg:v=>{draft.u=v;sheet.querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.seg===v))},
+  save:v=>{setLine(draft.k,+$('#q-s-'+draft.k).value,draft.u);close();if(v)scan()},
+  edit:v=>edit(v),new:v=>edit('',v),close,scan,photo:()=>$('#photo').click(),
+  del:v=>{const u=restore();setLine(v,0);render();toast('Removed',u)},
+  clear:()=>{const u=restore();put('cart',{lines:{},note:''});render();toast('Order cleared',u)},
+  send,copycart:()=>copy($('#ordertext').value),share:()=>navigator.share({title:'Store order',text:$('#ordertext').value}).catch(e=>{if(e.name!=='AbortError')toast('Could not open sharing')}),csv:saveCsv,
+  done:()=>{const c=cart(),at=Date.now(),id='o-'+at;put(id,{...c,at});put('cart',{lines:{},note:''});sheet.close();go('past');toast('Order saved',()=>{put(id,null);put('cart',c);go('order')})},
+  past:v=>{openPast=openPast===v?null:v;render()},copy:v=>copy(text(get(v))),
+  forget:v=>{const o=get(v);put(v,null);render();toast('Order deleted',()=>put(v,o))},
+  again:v=>{const u=restore(),c=JSON.parse(JSON.stringify(cart()));for(const[k,l]of Object.entries(get(v).lines))c.lines[k]??=l;put('cart',c);go('order');toast('Added to this order',u)}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='scan')return scan();for(const a in b.dataset)if(acts[a])return acts[a](b.dataset[a])});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(d.qty&&!sheet.contains(t)){const was=cart();setLine(d.qty,+t.value);render();if(!lineOf(d.qty))toast('Removed',()=>put('cart',was))}if(d.unit){setLine(d.unit,lineOf(d.unit).q,t.value);render()}});
+document.addEventListener('input',e=>{if(e.target.id==='note')put('cart',{...cart(),note:e.target.value});if(e.target.id==='q'){query=e.target.value;render()}});
+$('#find').addEventListener('submit',e=>{e.preventDefault();const t=query.trim(),k=/^\d{6,14}$/.test(t)&&lookup(t);if(k){query=$('#q').value='';product(k)}else $('#q').blur()});
+sheet.addEventListener('submit',e=>{e.preventDefault();const f=e.target,n=id=>$(id).value===''?null:+$(id).value,upc=$('#f-upc').value.trim(),isNew=!f.dataset.k,k=f.dataset.k||norm(upc);
+  if(isNew&&items.has(k))return toast('That barcode is already in your list');if(!k)return toast('Enter a real barcode');
+  put('p-'+k,{upc,name:$('#f-name').value.trim(),dept:$('#f-dept').value,price:n('#f-price'),stock:n('#f-stock')});build();product(k)});
+const start=d=>{if(d.tab){tab=d.tab;dept=d.dept;query=$('#q').value=d.query}build();render()};
+window.claude?.hot?.snapshot?.(()=>({tab,dept,query}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start({});
+const warm=()=>reader().then(()=>{$('#scan span').textContent='Scan'},()=>{$('#scan span').textContent='Scan off'});setTimeout(warm,300);addEventListener('online',warm);
+connect().catch(()=>{$('#sync').textContent='Saved on this phone only'});
+if(!framed&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>
