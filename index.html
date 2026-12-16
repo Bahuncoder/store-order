@@ -92,6 +92,10 @@ async function connect(){
   if(!window.claude?.use)return;
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
   const id=await user.id();if(!id)return;const path='data/users/'+id;
+  // The copy on this device belongs to one account: drop it if someone else signs in
+  let owner=null;try{owner=localStorage.getItem('storeorder-owner')}catch{}
+  if(owner&&owner!==id){for(const k in mem){delete mem[k];try{localStorage.removeItem(LS+k)}catch{}}dirty.clear();if(sheet.open)sheet.close();build();render()}
+  try{localStorage.setItem('storeorder-owner',id)}catch{}
   db.collection(path).onSnapshot(s=>{
     const seen={};let ch=false;
     for(const d of s.docs){const e=d.data();seen[d.id]=e.t;if(!mem[d.id]||e.t>mem[d.id].t){mem[d.id]={v:e.v,t:e.t};dirty.delete(d.id);keep(d.id);ch=true}}
@@ -157,7 +161,8 @@ const sheet=$('#sheet');let stream=null,token=0;
 const show=h=>{stop();sheet.innerHTML=h;if(!sheet.open)sheet.showModal();sheet.scrollTop=0};
 const close=()=>{sheet.close()};
 function stop(){token++;stream?.getTracks().forEach(t=>t.stop());stream=null}
-sheet.addEventListener('close',()=>{stop();render()});sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
+// 'close' fires late: ignore it if the sheet has already been reopened
+sheet.addEventListener('close',()=>{if(!sheet.open)stop();render()});sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
 let draft={k:'',u:'Each'};
 function product(k,scanned){
   const p=item(k,lineOf(k)),l=lineOf(k);draft={k,u:l?.u||'Each'};
