@@ -55,6 +55,7 @@ label{display:grid;gap:4px;font-weight:600}
 #cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}#cam video{width:100%;height:100%;object-fit:cover}
 #cam::after{content:"";position:absolute;inset:50% 8% auto;height:3px;background:#ff3b48}
 #toast{position:fixed;inset:auto 16px calc(96px + env(safe-area-inset-bottom,0px));z-index:4;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 6px 6px 16px;display:flex;align-items:center;justify-content:space-between;min-height:52px}
+dialog #toast{inset:calc(12px + env(safe-area-inset-top,0px)) 16px auto}
 #toast button{background:none;text-decoration:underline}#toast[hidden],[hidden]{display:none!important}
 </style></head><body>
 <header><div><div class="top"><h1 id="title">Store order</h1><span id="sync" role="status"></span></div>
@@ -66,6 +67,7 @@ label{display:grid;gap:4px;font-weight:600}
 <dialog id="sheet"></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 <script src="products.js"></script>
+<script src="pricebook.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s),framed=window.top!==window;
@@ -108,18 +110,34 @@ async function connect(){
 let items=new Map();
 function build(){
   items=new Map(PRODUCTS.map(([upc,name,dept,stock,price])=>[norm(upc),{upc,name,dept,stock,price}]));
+  // price book items have no barcode until one is scanned and matched ('u-<barcode>' -> item id)
+  if(typeof PRICEBOOK!=='undefined')for(const[id,name,dept,price]of PRICEBOOK)items.set(id,{upc:'',name,dept,stock:null,price});
   for(const k of keys('p-'))items.set(k.slice(2),get(k));
+  for(const k of keys('u-')){const id=get(k).id,p=items.get(id);if(p&&!p.upc)items.set(id,{...p,upc:get(k).upc})}
 }
 const cart=()=>get('cart')||{lines:{},note:''};
 const lineOf=k=>cart().lines[k];
 function setLine(k,q,u){const c=JSON.parse(JSON.stringify(cart()));q=Math.max(0,Math.min(9999,Math.round(q)||0));if(q)c.lines[k]={q,u:u||c.lines[k]?.u||'Each',n:items.get(k)?.name||c.lines[k]?.n||k};else delete c.lines[k];put('cart',c)}
-const item=(k,l)=>items.get(k)||{upc:k,name:l?.n||k,dept:'General',stock:null,price:null};
+const item=(k,l)=>items.get(k)||{upc:/^\d+$/.test(k)?k:'',name:l?.n||k,dept:'General',stock:null,price:null};
 // 8-digit UPC-E barcodes are a short form of a 12-digit UPC
 function upce(s){if(!/^[01]\d{7}$/.test(s))return'';const[n,a,b,c,d,e,f,x]=s;return n+(f<'3'?a+b+f+'0000'+c+d+e:f==='3'?a+b+c+'00000'+d+e:f==='4'?a+b+c+d+'00000'+e:a+b+c+d+e+'0000'+f)+x}
-function lookup(code){for(const c of[code,upce(code)])if(c&&items.has(norm(c)))return norm(c);return null}
+function lookup(code){for(const c of[code,upce(code)]){const k=norm(c);if(!k)continue;const l=get('u-'+k)?.id;if(items.has(l))return l;if(items.has(k))return k}return null}
+// rank names for an unknown barcode: same maker number (first 6 digits) as products already known
+function guess(code){
+  const pre=code.padStart(12,'0').slice(0,6),known=[...items.values()].filter(p=>p.upc&&p.upc.padStart(12,'0').slice(0,6)===pre),tok=p=>[...new Set(plain(p.name).match(/[a-z]{4,}/g)||[])],w={},f={};
+  if(!known.length)return[];
+  for(const p of known)for(const t of tok(p))w[t]=(w[t]||0)+1;
+  for(const p of items.values())for(const t of tok(p))f[t]=(f[t]||0)+1;
+  return[...items].filter(([,p])=>!p.upc).map(([k,p])=>[k,p,tok(p).reduce((s,t)=>s+(w[t]?w[t]/Math.sqrt(f[t]):0),0)]).filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]).slice(0,30);
+}
+let newCode='';
+function picks(q){
+  const w=plain(q).split(/\s+/).filter(Boolean),g=w.length?[...items].filter(([,p])=>w.every(x=>plain(p.name+' '+p.dept).includes(x))).sort((a,b)=>!!a[1].upc-!!b[1].upc):guess(newCode);
+  $('#picks').innerHTML=(g.length&&!w.length?'<p class="dim">Likely matches</p>':w.length&&!g.length?'<p>No product has that name.</p>':'')+g.slice(0,40).map(([k,p])=>`<div class="row"><button class="info" data-link="${k}"><b>${esc(p.name)}</b><span class="dim">${meta(p)}${p.upc?' · has a barcode':''}</span></button></div>`).join('')+(g.length>40?'<p class="dim">Type more of the name to narrow this down.</p>':'');
+}
 
 /* ---- views ---- */
-let tab='products',dept='All',query='',openPast=null;
+let tab='products',dept='All',query='',openPast=null,limit=100;
 const step=(k,q,c='')=>`<div class="step ${c}"><button data-dec="${k}" aria-label="One less">−</button><input id="q-${c?'s':'r'}-${k}" data-qty="${k}" type="number" inputmode="numeric" min="0" value="${q}" aria-label="Quantity"><button data-inc="${k}" aria-label="One more">+</button></div>`;
 const meta=p=>esc(p.dept)+(p.price!=null?' · '+money(p.price):'')+(p.stock===0?' · <span class="out">Out</span>':p.stock!=null?` · ${esc(p.stock)} in stock`:'');
 // forgiving search: "softpack" finds Soft, doubled letters and punctuation are ignored
@@ -130,8 +148,8 @@ function products(){
   const hit=all.filter(([k,p])=>(dept==='All'||(dept==='Out of stock'?p.stock===0:p.dept===dept))&&(w.every(x=>plain(p.name+' '+p.dept).includes(x))||n&&k.includes(n)));
   const x=$('#chips')?.scrollLeft||0;
   $('#view').innerHTML=`<div id="chips">${depts.map(d=>`<button data-dept="${esc(d)}" aria-pressed="${d===dept}">${esc(d)}</button>`).join('')}</div>
-  <p class="dim">${hit.length} product${hit.length===1?'':'s'}</p>`+hit.map(([k,p])=>{const l=lineOf(k);return`<div class="row"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${meta(p)}</span></button>${l?step(k,l.q):`<button class="add" data-inc="${k}" aria-label="Add ${esc(p.name)}">+</button>`}</div>`}).join('')+
-  `<div class="empty">${hit.length?'':'<h2>No match</h2><p class="dim">Try fewer words, or add it as a new product.</p>'}<button data-new="${esc(n?query.trim():'')}">Add a new product</button></div>`;
+  <p class="dim">${hit.length} product${hit.length===1?'':'s'}</p>`+hit.slice(0,limit).map(([k,p])=>{const l=lineOf(k);return`<div class="row"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${meta(p)}</span></button>${l?step(k,l.q):`<button class="add" data-inc="${k}" aria-label="Add ${esc(p.name)}">+</button>`}</div>`}).join('')+
+  (hit.length>limit?'<button class="big" style="margin-top:14px" data-more>Show more</button>':'')+`<div class="empty">${hit.length?'':'<h2>No match</h2><p class="dim">Try fewer words, or add it as a new product.</p>'}<button data-new="${esc(n?query.trim():'')}">Add a new product</button></div>`;
   $('#chips').scrollLeft=x;
 }
 const group=lines=>{const g={};for(const k in lines){const p=item(k,lines[k]);(g[p.dept]??=[]).push([k,lines[k],p])}return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0]))};
@@ -139,7 +157,7 @@ function sum(lines){let t=0,skip=0;for(const k in lines){const p=item(k,lines[k]
 function order(){
   const c=cart(),s=sum(c.lines);
   if(!s.n){$('#view').innerHTML='<div class="empty"><h2>Nothing on this order yet</h2><p class="dim">Scan a barcode, or tap + next to a product.</p><button data-tab="products">Browse products</button></div>';return}
-  $('#view').innerHTML=group(c.lines).map(([d,ls])=>`<h3>${esc(d)}</h3>`+ls.map(([k,l,p])=>`<div class="row line"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${esc(p.upc)}</span></button>${step(k,l.q)}<select id="u-${k}" data-unit="${k}" aria-label="Unit">${UNITS.map(u=>`<option${u===l.u?' selected':''}>${u}</option>`).join('')}</select><button data-del="${k}">Remove</button></div>`).join('')).join('')+
+  $('#view').innerHTML=group(c.lines).map(([d,ls])=>`<h3>${esc(d)}</h3>`+ls.map(([k,l,p])=>`<div class="row line"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${esc(p.upc||'No barcode yet')}</span></button>${step(k,l.q)}<select id="u-${k}" data-unit="${k}" aria-label="Unit">${UNITS.map(u=>`<option${u===l.u?' selected':''}>${u}</option>`).join('')}</select><button data-del="${k}">Remove</button></div>`).join('')).join('')+
   `<div class="total"><span>Estimate</span><span>${money(s.t)}</span></div><p class="dim">At your listed prices, not supplier cost.${s.skip?` Leaves out ${s.skip} line${s.skip>1?'s':''} ordered by box or case, or with no price.`:''}</p>
   <div class="stack" style="margin-top:18px"><label>Note for supplier<textarea id="note" rows="2">${esc(c.note)}</textarea></label><button class="main big" data-send>Review and send</button><button data-clear>Clear order</button></div>`;
 }
@@ -153,7 +171,7 @@ function render(){({products,order,past})[tab]();badge();$('#find').hidden=tab!=
 const go=t=>{tab=t;render();scrollTo(0,0)};
 
 /* ---- order text and CSV ---- */
-const text=o=>`Order ${when(o.at||Date.now())}\n`+group(o.lines).map(([d,ls])=>`\n${d}\n`+ls.map(([,l,p])=>`${l.q} ${l.u.toLowerCase()} - ${p.name} (${p.upc})`).join('\n')).join('\n')+(o.note?`\n\nNote: ${o.note}`:'');
+const text=o=>`Order ${when(o.at||Date.now())}\n`+group(o.lines).map(([d,ls])=>`\n${d}\n`+ls.map(([,l,p])=>`${l.q} ${l.u.toLowerCase()} - ${p.name}${p.upc?` (${p.upc})`:''}`).join('\n')).join('\n')+(o.note?`\n\nNote: ${o.note}`:'');
 const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
 const csv=o=>'UPC,Product,Department,Quantity,Unit\r\n'+group(o.lines).flatMap(([d,ls])=>ls.map(([,l,p])=>[p.upc,p.name,d,l.q,l.u].map(cell).join(','))).join('\r\n');
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Order copied')}catch{const a=$('#ordertext');a?.select();toast(a?'Press and hold the text to copy it':'Could not copy')}}
@@ -168,7 +186,7 @@ sheet.addEventListener('close',()=>{if(!sheet.open)stop();render()});sheet.addEv
 let draft={k:'',u:'Each'};
 function product(k,scanned){
   const p=item(k,lineOf(k)),l=lineOf(k);draft={k,u:l?.u||'Each'};
-  show(`<div class="stack"><div><h2>${esc(p.name)}</h2><p class="dim">${meta(p)}<br>${esc(p.upc)}</p>${l?`<p><b>Already on this order: ${l.q} ${esc(l.u.toLowerCase())}</b></p>`:''}</div>
+  show(`<div class="stack"><div><h2>${esc(p.name)}</h2><p class="dim">${meta(p)}<br>${esc(p.upc||'No barcode yet. Scan one to match it.')}</p>${l?`<p><b>Already on this order: ${l.q} ${esc(l.u.toLowerCase())}</b></p>`:''}</div>
   ${step(k,l?l.q:1,'sheetstep')}<div class="seg">${UNITS.map(u=>`<button data-seg="${u}" aria-pressed="${u===draft.u}">${u}</button>`).join('')}</div>
   <button class="main big" data-save="${scanned?'scan':''}">${l?'Update order':'Add to order'}${scanned?' and scan next':''}</button>
   <div class="two">${scanned?'<button data-save="">Save and close</button>':'<button data-close>Cancel</button>'}<button data-edit="${k}">Edit product</button></div></div>`);
@@ -176,11 +194,11 @@ function product(k,scanned){
 function edit(k,code=''){
   const p=k?item(k):{upc:code,name:'',dept:'General',stock:null,price:null};
   show(`<form id="pf" class="stack" data-k="${k||''}"><h2>${k?'Edit product':'New product'}</h2>
-  <label>Barcode<input id="f-upc" inputmode="numeric" required pattern="[0-9]{4,14}" title="4 to 14 digits" value="${esc(p.upc)}"${k?' readonly':''}></label>
+  ${k&&!p.upc?'<input id="f-upc" type="hidden" value="">':`<label>Barcode<input id="f-upc" inputmode="numeric" required pattern="[0-9]{4,14}" title="4 to 14 digits" value="${esc(p.upc)}"${k?' readonly':''}></label>`}
   <label>Name<input id="f-name" required maxlength="120" value="${esc(p.name)}"></label>
   <label>Department<select id="f-dept">${[...new Set([...[...items.values()].map(x=>x.dept),p.dept])].sort().map(d=>`<option${d===p.dept?' selected':''}>${esc(d)}</option>`).join('')}</select></label>
   <div class="two"><label>Price<input id="f-price" type="number" inputmode="decimal" min="0" step="0.01" value="${p.price??''}"></label><label>In stock<input id="f-stock" type="number" inputmode="numeric" min="0" step="1" value="${p.stock??''}"></label></div>
-  <button class="main big">Save product</button><button type="button" data-close>Cancel</button></form>`);
+  <button class="main big">Save product</button>${k&&keys('u-').some(x=>get(x).id===k)?`<button type="button" data-unlink="${k}">Remove barcode match</button>`:''}<button type="button" data-close>Cancel</button></form>`);
 }
 function send(){
   const o={...cart(),at:Date.now()};
@@ -205,7 +223,7 @@ async function read(src,w,h,max){
   return r.find(x=>x.isValid!==false&&/^\d{6,14}$/.test(x.text))?.text;
 }
 function found(code){code=upce(code)||code.replace(/^0(?=\d{12}$)/,'');navigator.vibrate?.(60);const k=lookup(code);if(k)return product(k,true);
-  show(`<div class="stack"><h2>Not in your list</h2><p>Barcode ${esc(code)} was read, but no product has it.</p><button class="main big" data-new="${esc(code)}">Add this product</button><button data-scan>Scan again</button><button data-close>Close</button></div>`)}
+  newCode=code;show(`<div class="stack"><h2>Not in your list</h2><p>Which product is barcode ${esc(code)}? Pick it once and it will scan from now on.</p><input id="pick" type="search" autocomplete="off" placeholder="Type its name" aria-label="Product name"><div id="picks"></div><button data-new="${esc(code)}">Add as a new product</button><button data-scan>Scan again</button><button data-close>Close</button></div>`);picks('')}
 async function scan(){
   if(framed||!navigator.mediaDevices?.getUserMedia)return $('#photo').click();
   show('<div class="stack"><h2>Point at the barcode</h2><div id="cam"><video playsinline muted></video></div><div class="two"><button data-photo>Take a photo</button><button data-close>Close</button></div></div>');
@@ -238,7 +256,7 @@ $('#toast button').onclick=()=>{undo?.();$('#toast').hidden=true;render()};
 const bump=(k,d)=>{const s=$('#q-s-'+k);if(sheet.open&&s){s.value=Math.max(0,(+s.value||0)+d);return}const was=cart();setLine(k,(lineOf(k)?.q||0)+d);render();if(!lineOf(k))toast('Removed',()=>put('cart',was))};
 const restore=()=>{const c=cart();return()=>put('cart',c)};
 const acts={
-  tab:v=>go(v),dept:v=>{dept=v;render()},open:v=>product(v),inc:v=>bump(v,1),dec:v=>bump(v,-1),
+  tab:v=>go(v),dept:v=>{dept=v;limit=100;render()},more:()=>{limit+=200;render()},link:v=>{const c=newCode;put('u-'+norm(c),{id:v,upc:c});build();product(v,true);toast('Barcode saved',()=>{put('u-'+norm(c),null);build();close()})},unlink:v=>{for(const k of keys('u-'))if(get(k).id===v)put(k,null);build();close();toast('Barcode removed')},open:v=>product(v),inc:v=>bump(v,1),dec:v=>bump(v,-1),
   seg:v=>{draft.u=v;sheet.querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.seg===v))},
   save:v=>{setLine(draft.k,+$('#q-s-'+draft.k).value,draft.u);close();if(v)scan()},
   edit:v=>edit(v),new:v=>edit('',v),close,scan,photo:()=>$('#photo').click(),
@@ -252,7 +270,7 @@ const acts={
 };
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='scan')return scan();for(const a in b.dataset)if(acts[a])return acts[a](b.dataset[a])});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(d.qty&&!sheet.contains(t)){const was=cart();setLine(d.qty,+t.value);render();if(!lineOf(d.qty))toast('Removed',()=>put('cart',was))}if(d.unit){setLine(d.unit,lineOf(d.unit).q,t.value);render()}});
-document.addEventListener('input',e=>{if(e.target.id==='note')put('cart',{...cart(),note:e.target.value});if(e.target.id==='q'){query=e.target.value;render()}});
+document.addEventListener('input',e=>{if(e.target.id==='note')put('cart',{...cart(),note:e.target.value});if(e.target.id==='q'){query=e.target.value;limit=100;render()}if(e.target.id==='pick')picks(e.target.value)});
 $('#find').addEventListener('submit',e=>{e.preventDefault();const t=query.trim(),k=/^\d{6,14}$/.test(t)&&lookup(t);if(k){query=$('#q').value='';product(k)}else $('#q').blur()});
 sheet.addEventListener('submit',e=>{e.preventDefault();const f=e.target,n=id=>$(id).value===''?null:+$(id).value,upc=$('#f-upc').value.trim(),isNew=!f.dataset.k,k=f.dataset.k||norm(upc);
   if(isNew&&items.has(k))return toast('That barcode is already in your list');if(!k)return toast('Enter a real barcode');
