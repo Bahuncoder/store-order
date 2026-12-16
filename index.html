@@ -122,10 +122,12 @@ function lookup(code){for(const c of[code,upce(code)])if(c&&items.has(norm(c)))r
 let tab='products',dept='All',query='',openPast=null;
 const step=(k,q,c='')=>`<div class="step ${c}"><button data-dec="${k}" aria-label="One less">−</button><input id="q-${c?'s':'r'}-${k}" data-qty="${k}" type="number" inputmode="numeric" min="0" value="${q}" aria-label="Quantity"><button data-inc="${k}" aria-label="One more">+</button></div>`;
 const meta=p=>esc(p.dept)+(p.price!=null?' · '+money(p.price):'')+(p.stock===0?' · <span class="out">Out</span>':p.stock!=null?` · ${esc(p.stock)} in stock`:'');
+// forgiving search: "softpack" finds Soft, doubled letters and punctuation are ignored
+const plain=s=>s.toLowerCase().replace(/soft[\s-]*packs?/g,'soft').replace(/['’`]/g,'').replace(/([a-z])\1+/g,'$1');
 function products(){
-  const all=[...items],w=query.toLowerCase().split(/\s+/).filter(Boolean),n=/^\d{4,}$/.test(query.trim())?norm(query):'';
+  const all=[...items],w=plain(query).split(/\s+/).filter(Boolean),n=/^\d{4,}$/.test(query.trim())?norm(query):'';
   const depts=['All','Out of stock',...[...new Set(all.map(([,p])=>p.dept))].sort()];
-  const hit=all.filter(([k,p])=>(dept==='All'||(dept==='Out of stock'?p.stock===0:p.dept===dept))&&(w.every(x=>(p.name+' '+p.dept).toLowerCase().includes(x))||n&&k.includes(n)));
+  const hit=all.filter(([k,p])=>(dept==='All'||(dept==='Out of stock'?p.stock===0:p.dept===dept))&&(w.every(x=>plain(p.name+' '+p.dept).includes(x))||n&&k.includes(n)));
   const x=$('#chips')?.scrollLeft||0;
   $('#view').innerHTML=`<div id="chips">${depts.map(d=>`<button data-dept="${esc(d)}" aria-pressed="${d===dept}">${esc(d)}</button>`).join('')}</div>
   <p class="dim">${hit.length} product${hit.length===1?'':'s'}</p>`+hit.map(([k,p])=>{const l=lineOf(k);return`<div class="row"><button class="info" data-open="${k}"><b>${esc(p.name)}</b><span class="dim">${meta(p)}</span></button>${l?step(k,l.q):`<button class="add" data-inc="${k}" aria-label="Add ${esc(p.name)}">+</button>`}</div>`}).join('')+
